@@ -1,11 +1,10 @@
 # GithubArchive+
 
-An append-only metadata intelligence layer for GitHub repositories — ingest from [GH Archive](https://www.gharchive.org/) and GitHub Search, save lightweight repo records such as names, links, stars, languages, releases, and events, then refresh richer GitHub details on demand when people open a repository.
+Search GitHub repository metadata locally with SQLite and SvelteKit. Import hourly events from GH Archive or query GitHub Search, then refresh project details such as languages, releases and activity on demand.
 
-**Live:** [new-production-9120.up.railway.app](https://new-production-9120.up.railway.app)  
-**Repo:** [github.com/TRYINGTHINGSYO/GithubArchiver](https://github.com/TRYINGTHINGSYO/GithubArchiver)
+[Local setup](#quick-start-local) · [Windows desktop](docs/LOCAL_DESKTOP.md) · [Workers](#workers-cli) · [API](#api) · [Restore guide](docs/RESTORE.md)
 
----
+The default workflow stores metadata. Archiving source artifacts is an explicit opt-in.
 
 ## What it does
 
@@ -122,7 +121,7 @@ DATA_DIR=/data
 DATABASE_PATH=/data/githubarchive.db
 ARCHIVE_DIR=/data/archives
 BACKUPS_DIR=/data/backups
-GITHUB_TOKEN=ghp_...          # public_repo scope only
+GITHUB_TOKEN=your_token_here
 AUTH_SECRET=...               # generate a high-entropy secret
 AUTH_GITHUB_ID=...            # GitHub OAuth app client ID
 AUTH_GITHUB_SECRET=...        # GitHub OAuth app client secret
@@ -342,7 +341,10 @@ data/                  # SQLite DB, archives, backups (gitignored)
 
 ---
 
+## Contributing
+
+Run `npm test` and `npm run build` before submitting changes. Include a small public event fixture for ingestion changes and describe any database migrations or rollback requirements.
+
 ## License
 
 MIT
-
