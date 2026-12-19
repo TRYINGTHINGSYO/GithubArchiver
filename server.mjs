@@ -3,6 +3,7 @@ import {pipeline} from 'node:stream/promises';
 import {randomBytes,createHash,timingSafeEqual} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {page,css} from './view.mjs';
+import {cloudWorker} from './cloud-worker.mjs';
 
 const random=()=>randomBytes(32).toString('base64url');
 const equal=(a,b)=>Buffer.byteLength(a)===Buffer.byteLength(b)&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
@@ -25,6 +26,7 @@ export function service(env,github=fetch){
   const {PUBLIC_ORIGIN:origin,BRIDGE_KEY:key,GH_CLIENT_ID:client,GH_CLIENT_SECRET:secret}=env;
   const configured=/^https:\/\/[a-z0-9.-]+$/i.test(origin??'')&&/^[a-f0-9]{64}$/.test(key??'')&&client&&secret;
   const callback=origin+'/auth/callback/github';
+  const cloud=cloudWorker(env,github);
   const pending=new Map(),sessions=new Map(),states=new Map(),limits=new Map(),saved=new Map();
   let waiter,seen=0,windowEnd=0,hits=0,logins=0;
   function dispatch(){
@@ -48,6 +50,13 @@ export function service(env,github=fetch){
   }
   async function bridge(req,res,path){
     if(req.method!=='POST'||!equal(req.headers.authorization||'','Bearer '+key))return error(res,404);
+    if(path==='/bridge/work'){
+      // Authenticated connector only, never exposed as a browser API.
+      const chunks=[];let size=0;
+      for await(const chunk of req){size+=chunk.length;if(size>32768){res.writeHead(413);return res.end()}chunks.push(chunk)}
+      let job;try{job=JSON.parse(Buffer.concat(chunks).toString())}catch{return error(res,400)}
+      const result=await cloud(job);return send(res,result.status,JSON.stringify(result.body),'application/json');
+    }
     if(path==='/bridge/poll'){
       seen=Date.now();
       if(waiter)return error(res,409);
