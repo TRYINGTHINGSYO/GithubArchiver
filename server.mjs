@@ -113,7 +113,7 @@ export function service(env,github=fetch){
       if(++logins>30)return error(res,429);
       const state=random(),verifier=random();
       const back=url.searchParams.get('back')||'';
-      remember(states,state,{verifier,back:/^\/(?:\?|search(?:\?|$)|discover(?:\?|$)|websites(?:\/random)?(?:\?|$)|favorites(?:\?|$)|repo\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(?:\?|$)|$)/.test(back)&&back.length<=500?back:'/'},600);
+      remember(states,state,{verifier,back:/^\/(?:\?|search(?:\?|$)|discover(?:\?|$)|intelligence(?:\?|$)|websites(?:\/random)?(?:\?|$)|favorites(?:\?|$)|repo\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(?:\?|$)|$)/.test(back)&&back.length<=500?back:'/'},600);
       const args=new URLSearchParams({client_id:client,redirect_uri:callback,state,
         code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256'});
       return redirect(res,'https://github.com/login/oauth/authorize?'+args,[setCookie('__Host-flow',state,600)]);
@@ -141,7 +141,7 @@ export function service(env,github=fetch){
       return redirect(res,flow.back,[setCookie('__Host-session',fresh,28800),setCookie('__Host-flow','',0)]);
     }
     const repo=path.match(/^\/repo\/([A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100})$/);
-    const surface=({'/':'home','/search':'search','/discover':'discover','/websites':'websites','/websites/random':'random','/favorites':'saved'})[path]||(repo?'repo':null);
+    const surface=({'/':'home','/search':'search','/discover':'discover','/intelligence':'analytics','/websites':'websites','/websites/random':'random','/favorites':'saved'})[path]||(repo?'repo':null);
     if(surface){
       const q=(url.searchParams.get('q')||'').trim().slice(0,80);
       const index=Number(url.searchParams.get('p')||0);
@@ -150,6 +150,7 @@ export function service(env,github=fetch){
       const job={kind:'list',surface,q,page:index,only:url.searchParams.get('only')==='1',sort:(url.searchParams.get('sort')||'').slice(0,30),
         language:(url.searchParams.get('language')||'').slice(0,40),category:(url.searchParams.get('category')||'').slice(0,60),
         minStars:(url.searchParams.get('min_stars')||'').slice(0,10),maxStars:(url.searchParams.get('max_stars')||'').slice(0,10),
+        license:(url.searchParams.get('license')||'').slice(0,80),createdFrom:(url.searchParams.get('created_from')||'').slice(0,10),createdTo:(url.searchParams.get('created_to')||'').slice(0,10),
         name:repo?.[1],savedNames};
       if(surface==='saved')job.names=savedNames;
       return enqueue(res,job,user);
