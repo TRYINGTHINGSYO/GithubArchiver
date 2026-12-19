@@ -25,7 +25,7 @@ export function service(env,github=fetch){
   const {PUBLIC_ORIGIN:origin,BRIDGE_KEY:key,GH_CLIENT_ID:client,GH_CLIENT_SECRET:secret}=env;
   const configured=/^https:\/\/[a-z0-9.-]+$/i.test(origin??'')&&/^[a-f0-9]{64}$/.test(key??'')&&client&&secret;
   const callback=origin+'/auth/callback/github';
-  const pending=new Map(),sessions=new Map(),states=new Map(),limits=new Map();
+  const pending=new Map(),sessions=new Map(),states=new Map(),limits=new Map(),saved=new Map();
   let waiter,seen=0,windowEnd=0,hits=0,logins=0;
   function dispatch(){
     if(!waiter)return;
@@ -96,6 +96,15 @@ export function service(env,github=fetch){
       sessions.delete(sid);
       return redirect(res,'/',[setCookie('__Host-session','',0)]);
     }
+    const save=path.match(/^\/save\/([A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100})$/);
+    if(save&&req.method==='POST'){
+      if(!user||req.headers.origin!==origin)return send(res,403,'Sign in to save repositories.');
+      if(!saved.has(user.id)&&saved.size>=5000)return error(res,429);
+      const names=saved.get(user.id)||new Set();
+      if(names.has(save[1]))names.delete(save[1]); else if(names.size<100)names.add(save[1]);
+      saved.set(user.id,names);
+      res.writeHead(303,{Location:'/repo/'+save[1]});return res.end();
+    }
     if(req.method!=='GET')return error(res,404);
     if(path==='/site.css')return send(res,200,css,'text/css');
     if(Date.now()>windowEnd){hits=logins=0;windowEnd=Date.now()+60000}
@@ -104,7 +113,7 @@ export function service(env,github=fetch){
       if(++logins>30)return error(res,429);
       const state=random(),verifier=random();
       const back=url.searchParams.get('back')||'';
-      remember(states,state,{verifier,back:back.startsWith('/?')&&back.length<=500?back:'/'},600);
+      remember(states,state,{verifier,back:/^\/(?:\?|search(?:\?|$)|discover(?:\?|$)|websites(?:\/random)?(?:\?|$)|favorites(?:\?|$)|repo\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(?:\?|$)|$)/.test(back)&&back.length<=500?back:'/'},600);
       const args=new URLSearchParams({client_id:client,redirect_uri:callback,state,
         code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256'});
       return redirect(res,'https://github.com/login/oauth/authorize?'+args,[setCookie('__Host-flow',state,600)]);
@@ -131,11 +140,19 @@ export function service(env,github=fetch){
       remember(sessions,fresh,{id:account.id,login:account.login},28800);
       return redirect(res,flow.back,[setCookie('__Host-session',fresh,28800),setCookie('__Host-flow','',0)]);
     }
-    if(path==='/'){
+    const repo=path.match(/^\/repo\/([A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100})$/);
+    const surface=({'/':'home','/search':'search','/discover':'discover','/websites':'websites','/websites/random':'random','/favorites':'saved'})[path]||(repo?'repo':null);
+    if(surface){
       const q=(url.searchParams.get('q')||'').trim().slice(0,80);
       const index=Number(url.searchParams.get('p')||0);
       if(!Number.isInteger(index)||index<0||index>500)return error(res,404);
-      return enqueue(res,{kind:'list',q,page:index,only:url.searchParams.get('only')==='1'},user);
+      const savedNames=user?[...(saved.get(user.id)||[])]:[];
+      const job={kind:'list',surface,q,page:index,only:url.searchParams.get('only')==='1',sort:(url.searchParams.get('sort')||'').slice(0,30),
+        language:(url.searchParams.get('language')||'').slice(0,40),category:(url.searchParams.get('category')||'').slice(0,60),
+        minStars:(url.searchParams.get('min_stars')||'').slice(0,10),maxStars:(url.searchParams.get('max_stars')||'').slice(0,10),
+        name:repo?.[1],savedNames};
+      if(surface==='saved')job.names=savedNames;
+      return enqueue(res,job,user);
     }
     const file=path.match(/^\/download\/([1-9]\d{0,14})$/);
     if(!file)return error(res,404);
