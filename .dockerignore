@@ -2,3 +2,6 @@
 !Dockerfile
 !server.mjs
 !view.mjs
+!cloud-worker.mjs
+!classify-repo.mjs
+!score-repo.mjs
