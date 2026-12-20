@@ -1,7 +1,8 @@
 import { getDb } from './db/connection.js';
 import {
 	countClusterMemberships,
-	listActiveClusterSummaries
+	listActiveClusterSummaries,
+	listLiveClusterSlugs
 } from './db/clusters.js';
 import { countRepos, countUnenriched } from './db/repos.js';
 import { getLatestJobsByType } from './db/jobs.js';
@@ -277,6 +278,7 @@ export function getMaterializedDiscoveryLanding(
 	// memberships. Never surface cluster cards without live membership rows — seeded
 	// registry definitions alone are not intelligence.
 	const hasLiveClusters = membershipCount > 0;
+	const liveSlugs = hasLiveClusters ? listLiveClusterSlugs() : new Set<string>();
 	if (!hasLiveClusters) {
 		purgeStaleClusterMaterialization();
 	}
@@ -291,10 +293,12 @@ export function getMaterializedDiscoveryLanding(
 	return {
 		presets: DISCOVERY_PRESETS,
 		fastestGrowing: hasLiveClusters
-			? readMaterializedPayloads<DiscoveryClusterCard>('discovery_fastest_clusters').slice(0, limit)
+			? readMaterializedPayloads<DiscoveryClusterCard>('discovery_fastest_clusters')
+					.filter((card) => liveSlugs.has(card.slug)).slice(0, limit)
 			: [],
 		projectsToWatch: hasLiveClusters
-			? readMaterializedPayloads<ProjectsToWatchItem>('discovery_projects_to_watch').slice(0, limit)
+			? readMaterializedPayloads<ProjectsToWatchItem>('discovery_projects_to_watch')
+					.filter((card) => liveSlugs.has(card.cluster.slug)).slice(0, limit)
 			: [],
 		deletedGems:
 			repoCount === 0

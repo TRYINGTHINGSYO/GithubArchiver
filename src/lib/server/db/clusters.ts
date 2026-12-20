@@ -301,11 +301,25 @@ export function listClusterAnalytics(): ClusterAnalyticsRow[] {
 		.sort((a, b) => b.repo_count - a.repo_count);
 }
 
+/** Public clusters must have at least one current, non-deleted member. */
+export function listLiveClusterSlugs(): Set<string> {
+	const rows = getDb().prepare(`
+		SELECT c.slug FROM repo_clusters c
+		WHERE EXISTS (
+			SELECT 1 FROM repository_cluster_memberships m
+			JOIN repos r ON r.id = m.repository_id
+			WHERE m.cluster_id = c.id AND r.deleted_at IS NULL
+		)
+	`).all() as { slug: string }[];
+	return new Set(rows.map((row) => row.slug));
+}
+
 /** Cheap browse list — uses maintained repo_clusters.repo_count (no per-cluster aggregates). */
 export function listActiveClusterSummaries(limit = 24): ClusterAnalyticsRow[] {
 	ensureClusterRegistry();
+	const live = listLiveClusterSlugs();
 	return listClusters()
-		.filter((cluster) => cluster.repo_count > 0)
+		.filter((cluster) => cluster.repo_count > 0 && live.has(cluster.slug))
 		.sort((a, b) => b.repo_count - a.repo_count)
 		.slice(0, Math.max(1, limit))
 		.map((cluster) => ({

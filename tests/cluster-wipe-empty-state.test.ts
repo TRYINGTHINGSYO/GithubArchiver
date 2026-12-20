@@ -25,9 +25,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createTestRepo, setupTestDb, teardownTestDb } from './helpers/db';
 
-function seedGrowingCluster(): string {
+function seedGrowingCluster(clusterIndex = 0): string {
 	ensureClusterRegistry();
-	const slug = listClusters()[0]?.slug;
+	const slug = listClusters()[clusterIndex]?.slug;
 	if (!slug) throw new Error('expected seeded cluster definitions');
 	const now = Date.now();
 	const day = 86_400_000;
@@ -109,6 +109,24 @@ describe('cluster wipe empty state', () => {
 			.prepare('SELECT COUNT(*) AS c FROM discovery_fastest_clusters')
 			.get() as { c: number };
 		expect(leftover.c).toBe(0);
+	});
+
+	it('filters a stale cluster after a partial membership wipe while retaining a live cluster', () => {
+		const stale = seedGrowingCluster();
+		const live = seedGrowingCluster(1);
+		expect(getFastestGrowingClusters({ limit: 12 }).map((card) => card.slug)).toContain(stale);
+		materializeDiscoveryResults({ limit: 12, skipClaim: true });
+		expect(getMaterializedDiscoveryLanding({ limit: 12 })?.fastestGrowing.map((card) => card.slug))
+			.toEqual(expect.arrayContaining([stale, live]));
+
+		getDb().prepare(`DELETE FROM repository_cluster_memberships WHERE cluster_id =
+			(SELECT id FROM repo_clusters WHERE slug = ?)`).run(stale);
+		const liveCards = getFastestGrowingClusters({ limit: 12 }).map((card) => card.slug);
+		expect(liveCards).toEqual([live]);
+		const landing = getMaterializedDiscoveryLanding({ limit: 12 });
+		expect(landing?.fastestGrowing.map((card) => card.slug)).toEqual([live]);
+		expect(landing?.clusters.map((cluster) => cluster.slug)).toEqual([live]);
+		expect(landing?.projectsToWatch.every((item) => item.cluster.slug !== stale)).toBe(true);
 	});
 
 	it('invalidates process TTL cache when the database handle is reopened', () => {

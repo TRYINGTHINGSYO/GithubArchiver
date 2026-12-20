@@ -6,6 +6,7 @@ import {
 	getRepoClusterMemberships,
 	listActiveClusterSummaries,
 	listClusterAnalytics,
+	listLiveClusterSlugs,
 	type ClusterAnalyticsRow
 } from '$lib/server/db/clusters';
 import { cached } from '$lib/server/ttl-cache';
@@ -219,7 +220,9 @@ export function getDiscoveryLanding(opts: Partial<DiscoveryQuery> = {}): Discove
 }
 
 function cachedClusterAnalytics(): ClusterAnalyticsRow[] {
-	return cached('cluster-analytics', 30_000, () => listClusterAnalytics());
+	const liveSlugs = listLiveClusterSlugs();
+	return cached('cluster-analytics', 30_000, () => listClusterAnalytics())
+		.filter((cluster) => liveSlugs.has(cluster.slug));
 }
 
 function clusterAbsoluteGrowth(cluster: ClusterAnalyticsRow): number {
