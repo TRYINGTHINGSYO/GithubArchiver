@@ -107,6 +107,26 @@ describe('classify-repo', () => {
 		expect(result.confidence).toBeGreaterThan(0.8);
 	});
 
+	it('classifies low-star bot applications as products rather than libraries', () => {
+		const result = classifyRepo({
+			owner: 'dev', name: 'moderation-bot', full_name: 'dev/moderation-bot',
+			description: 'Discord bot for server moderation', language: 'JavaScript',
+			topics: ['discord-bot'], stars: 1, forks: 0
+		});
+		expect(result.category).toBe('product');
+	});
+
+	it('does not mistake financial portfolio analytics for a personal portfolio', () => {
+		const result = classifyRepo({
+			owner: 'research', name: 'portfolio-data-mining', full_name: 'research/portfolio-data-mining',
+			description: 'Data mining toolkit for financial portfolio analytics', language: 'Python',
+			topics: ['data-mining'], stars: 15, forks: 2,
+			filePaths: ['research/analysis.ipynb'],
+			readmeExcerpt: 'Notebooks and pipelines for portfolio analytics research.'
+		});
+		expect(result.category).toBe('data-science');
+	});
+
 	it('maps legacy categories', () => {
 		expect(normalizeCategory('web-app')).toBe('product');
 		expect(normalizeCategory('data-ml')).toBe('data-science');

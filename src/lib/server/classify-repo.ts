@@ -382,8 +382,7 @@ const CATEGORY_MATCHERS: Record<RepoCategory, Matcher[]> = {
 			/\b(library|package|npm module|pip install|cargo crate)\b/i.test(`${ctx.desc} ${ctx.readme}`)
 				? 0.7
 				: 0,
-		(ctx) => (ctx.paths.some((p) => p.includes('cmd/') || p.includes('bin/')) ? 0.68 : 0),
-		(ctx) => (ctx.name.endsWith('-bot') && ctx.stars < 50 ? 0.6 : 0)
+		(ctx) => (ctx.paths.some((p) => p.includes('cmd/') || p.includes('bin/')) ? 0.68 : 0)
 	],
 	product: [
 		(ctx) => {
@@ -413,11 +412,18 @@ const CATEGORY_MATCHERS: Record<RepoCategory, Matcher[]> = {
 				: 0,
 		(ctx) => (ctx.homepage && !ctx.homepage.includes('github.io') ? 0.65 : 0),
 		(ctx) => (ctx.ownerType === 'Organization' && ctx.stars >= 20 ? 0.55 : 0),
-		(ctx) => (ctx.name.endsWith('-bot') && ctx.stars >= 5 ? 0.7 : 0)
+		(ctx) =>
+			ctx.topics.some((topic) => /^(discord|telegram|trading)-bot$/.test(topic)) &&
+			/\bbot\b/.test(`${ctx.desc} ${ctx.readme}`)
+				? 0.76
+				: ctx.name.endsWith('-bot') && ctx.stars >= 5 ? 0.7 : 0
 	],
 	portfolio: [
 		(ctx) => {
 			if (isAwesomeList(ctx) > 0) return 0;
+			const text = `${ctx.desc} ${ctx.readme}`;
+			if (/\b(financial|investment|stock|data mining|portfolio analytics)\b/.test(text) &&
+				!/\b(personal site|portfolio website|resume|about me)\b/.test(text)) return 0;
 			return /\b(portfolio|resume|cv|personal site|about me)\b/i.test(
 				`${ctx.name} ${ctx.desc} ${ctx.readme}`
 			)
